@@ -6,6 +6,9 @@ controller with force feedback. They are probably not a developer. Use plain
 words, one step at a time, and check each step works before the next.
 
 ## 1. Ask first (one short message)
+If their first message already lists their gear (the README gives them a
+template), use it and only ask for what's missing. Otherwise ask for everything
+below. Check each item for compatibility and say plainly what won't work.
 - **One PC or two?** One PC: the game runs in chiaki-ng on the Rig PC and
   motion reads the screen. Two PCs: a capture card on a second PC reads the
   PS5's HDMI.
@@ -17,6 +20,11 @@ words, one step at a time, and check each step works before the next.
 - **Motion platform** and whether it runs through **SimHub** (this repo only
   drives motion through SimHub). No motion rig is fine: the wheel part works alone.
 - Their PC's CPU and GPU, so you can warn about load on one PC.
+- **Motion software other than SimHub?** This repo sends to SimHub's custom
+  game definition. Check whether their software can take that data (or
+  similar UDP); if not, say so honestly rather than promising.
+- **Haptics** (bass shakers etc.) and **OBS**, and what they care about most
+  (road feel, smoothness, lowest delay).
 
 ## 2. Install
 - `python -m pip install -r requirements.txt` (one PC), or per PC:
@@ -48,7 +56,8 @@ Full steps: [docs/SETUP.md](docs/SETUP.md).
 1. Test motion on a recording first, with no rig: `python scripts/gta_motion.py --source clip.mp4 --dry-run --start-on --realtime --preview`.
 2. Live: SimHub motion intensity **low**, e-stop in reach. Get in a car, press
    the driving-mode button (two taps = ON). Right turn → sway +, accelerate → surge +.
-3. Tune with them by feel, **one change at a time**, and note the old value:
+3. Tune with them by feel, **one change at a time**, and note the old value
+   (ask them to describe exactly what feels wrong, then drive again):
    - Motion: `--tuning my_tune.json` overriding `DEFAULT_TUNING` keys in
      `scripts/gta_motion.py` (e.g. `body_heave_gain` for road feel, `kick_gain`
      for hits). Or use SimHub's per-channel gains.
