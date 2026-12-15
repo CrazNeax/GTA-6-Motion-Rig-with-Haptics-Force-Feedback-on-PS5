@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# per-PC calibration written by --setup
+scripts/gta_wheel_bridge.json
+*.mp4
+*.mkv
+# per-PC launcher settings (IPs, app paths)
+launcher/launcher_settings.json
+# bridge --log drive recordings (rig PC, large)
+drive_log*.csv

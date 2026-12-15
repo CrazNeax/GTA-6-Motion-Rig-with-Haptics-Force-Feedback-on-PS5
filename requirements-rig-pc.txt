@@ -1,0 +1,5 @@
+# Rig side: wheel / pedals -> virtual controller + force feedback
+# vgamepad installs the ViGEmBus driver on first install (accept the prompt).
+pysdl2>=0.9.17
+pysdl2-dll
+vgamepad>=0.1.0

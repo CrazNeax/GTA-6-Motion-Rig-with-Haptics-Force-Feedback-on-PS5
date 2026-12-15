@@ -1,0 +1,3 @@
+# Everything on one PC
+-r requirements-capture-pc.txt
+-r requirements-rig-pc.txt
