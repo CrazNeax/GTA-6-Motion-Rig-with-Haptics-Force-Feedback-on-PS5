@@ -35,12 +35,12 @@ NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 
 ROLES = {
     "motion": {
-        "title": "GTA Motion (capture PC)",
+        "title": "GTA Motion (Capture PC)",
         "script": "gta_motion.py",
         "rows": ["Capture", "Wheel bridge", "Driving mode", "Performance"],
     },
     "bridge": {
-        "title": "GTA Wheel Bridge (rig PC)",
+        "title": "GTA Wheel Bridge (Rig PC)",
         "script": "gta_wheel_bridge.py",
         "rows": ["Bridge", "Driving mode", "Motion link", "Inputs"],
     },
@@ -66,7 +66,7 @@ def _first_existing(paths: list[str]) -> str:
 
 
 DEFAULTS = {
-    # sim_ip 127.0.0.1 = everything on one PC; set the rig PC's IP for a two-PC setup.
+    # sim_ip 127.0.0.1 = everything on one PC; set the Rig PC's IP for a two-PC setup.
     "motion": {"sim_ip": "127.0.0.1", "source": "0", "autostart": True},
     "bridge": {"autostart": True, "open_simhub": True, "open_chiaki": True,
                "simhub_path": "", "chiaki_path": ""},

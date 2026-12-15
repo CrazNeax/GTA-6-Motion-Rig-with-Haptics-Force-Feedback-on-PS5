@@ -9,7 +9,7 @@ Runs on the SIM-RIG PC. GTA 6 has no wheel support, so this:
        - centring spring + damper, computed on the base itself (no lag),
          heavier at speed;
        - road rumble, bump and crash kicks from the video-derived telemetry
-         that scripts/gta_motion.py sends from the capture PC.
+         that scripts/gta_motion.py sends from the Capture PC.
 
 First run:  python gta_wheel_bridge.py --setup       (detects your controls)
 Then:       python gta_wheel_bridge.py               (runs the bridge)
@@ -53,7 +53,7 @@ DEFAULT_CONFIG = {
         "sensitivity": 1.0,     # >1 = full stick before full wheel lock (1.3 = at 77% of lock)
         # Speed-sensitive steering: GTA cuts the steering angle at speed, so the
         # sensitivity rises from "sensitivity" at slow_speed to
-        # "sensitivity_fast" at fast_speed (the capture PC's speed estimate,
+        # "sensitivity_fast" at fast_speed (the Capture PC's speed estimate,
         # ~0..1). null = off. Falls back to "sensitivity" without telemetry.
         "sensitivity_fast": None,
         "slow_speed": 0.15,
@@ -76,7 +76,7 @@ DEFAULT_CONFIG = {
         "rumble_bump": 0.0,     # per unit of heave (legacy; heave is noisy, use rumble_rough)
         "rumble_rough": 0.3,    # per unit of road roughness ("rough", 0..1)
         "kick": 0.6,            # crash kick strength
-        "kick_source": "impact",  # "impact" = capture PC's hit detector; "heave_surge" = legacy
+        "kick_source": "impact",  # "impact" = Capture PC's hit detector; "heave_surge" = legacy
         "impact_threshold": 0.3,  # impact (0..1) above this = kick
         "kick_threshold": 0.7,  # legacy source: |heave| or |surge| above this = impact
         "kick_ms": 120,
@@ -87,11 +87,11 @@ DEFAULT_CONFIG = {
     },
     "telemetry": {
         "port": 20801,
-        "allowed_sender": "",   # set to the capture PC's IP to ignore anyone else
+        "allowed_sender": "",   # set to the Capture PC's IP to ignore anyone else
     },
     "driving_mode": {
         "toggle": None,         # {"device": name, "button": idx}, set by --setup / --set-toggle
-        "motion_host": "",      # capture PC IP; gta_motion listens with --control-port
+        "motion_host": "",      # Capture PC IP; gta_motion listens with --control-port
         "port": 20802,
         "start_on": False,
         "resend_s": 0.5,        # repeat the state so a lost packet or a restart re-syncs
@@ -130,7 +130,7 @@ def norm_axis(raw: int, lo: float, hi: float) -> float:
 class SpeedSensitivity:
     """Steering sensitivity that rises with the car's speed.
 
-    Speed comes from the capture PC's telemetry. It is smoothed (so a noisy
+    Speed comes from the Capture PC's telemetry. It is smoothed (so a noisy
     estimate can't make the steering jump), interpolated with a smoothstep
     between slow_speed and fast_speed, and decays back to the base
     sensitivity when telemetry stops arriving."""
@@ -214,7 +214,7 @@ class Telemetry:
     surge: float = 0.0
     heave: float = 0.0
     yaw: float = 0.0
-    rough: float = 0.0   # 0..1 road roughness (capture PC, car-body tracking)
+    rough: float = 0.0   # 0..1 road roughness (Capture PC, car-body tracking)
     impact: float = 0.0  # 0..1 hit / bump / landing, decays in ~0.15 s
     on: bool = False
     received_at: float = 0.0
@@ -306,7 +306,7 @@ class FfbModel:
                           + c["rumble_bump"] * clamp(abs(tel.heave), 0.0, 1.0)
                           + c.get("rumble_rough", 0.0) * tel.rough)
             if c.get("kick_source", "impact") == "impact":
-                # the capture PC's hit detector: ~1 per minute, 0..1
+                # the Capture PC's hit detector: ~1 per minute, 0..1
                 impact, threshold = tel.impact, c.get("impact_threshold", 0.3)
             else:  # legacy: raw heave / surge spikes (fired far too often)
                 impact, threshold = max(abs(tel.heave), abs(tel.surge)), c["kick_threshold"]
@@ -364,7 +364,7 @@ class DrivingMode:
 
 
 class ModeAnnouncer:
-    """Tells gta_motion on the capture PC whether driving mode is on.
+    """Tells gta_motion on the Capture PC whether driving mode is on.
     Sends immediately on change and repeats every resend_s, so a dropped packet
     or a restart on either side re-syncs within half a second."""
 

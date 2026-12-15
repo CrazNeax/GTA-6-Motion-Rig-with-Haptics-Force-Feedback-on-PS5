@@ -19,16 +19,16 @@ On **one PC**, everything below goes on that PC and every IP is `127.0.0.1`.
    ```powershell
    python -m pip install -r requirements.txt          # one PC
    # or, two PCs:
-   python -m pip install -r requirements-rig-pc.txt   # rig PC
-   python -m pip install -r requirements-capture-pc.txt  # capture PC
+   python -m pip install -r requirements-rig-pc.txt   # Rig PC
+   python -m pip install -r requirements-capture-pc.txt  # Capture PC
    ```
    `vgamepad` pops up the **ViGEmBus** driver installer: accept it. It's the
    driver that creates the virtual controller.
-3. **chiaki-ng** (rig PC) from `github.com/streetpea/chiaki-ng/releases`.
+3. **chiaki-ng** (Rig PC) from `github.com/streetpea/chiaki-ng/releases`.
    Register your PS5 (the PIN is on the PS5: Settings → System → Remote Play →
    Link Device). Stream settings: 1080p, 60 fps, hardware decoding. On a slower
    one-PC setup, try 720p.
-4. **SimHub** (rig PC, only for a motion rig): register the game definition,
+4. **SimHub** (Rig PC, only for a motion rig): register the game definition,
    then restart SimHub:
    ```powershell
    powershell -ExecutionPolicy Bypass -File simhub\register_simhub.ps1
@@ -41,7 +41,7 @@ On **one PC**, everything below goes on that PC and every IP is `127.0.0.1`.
   itself at 30% too, but your wheel software is the outer safety limit.
 - Turn the base's own spring and damper low. The bridge supplies those.
 
-## 4. Set up the wheel bridge (rig PC, once)
+## 4. Set up the wheel bridge (Rig PC, once)
 ```powershell
 python scripts/gta_wheel_bridge.py --list
 python scripts/gta_wheel_bridge.py --setup
@@ -56,7 +56,7 @@ python scripts/gta_wheel_bridge.py --ffb-test
 - `--ffb-test` gives one gentle push. If it pushes **left**, set `"invert": true`
   under `"ffb"` in the JSON.
 - In the JSON, set `"driving_mode": {"motion_host": "127.0.0.1"}` on one PC, or
-  the capture PC's IP on two PCs.
+  the Capture PC's IP on two PCs.
 
 GTA 6's default handbrake is **Cross** (`"pad_buttons_for": {"handbrake": "cross"}`).
 If your controls screen shows another button, change it there.
@@ -82,8 +82,8 @@ Tips:
 
 ## 6. Desktop apps
 ```powershell
-powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role bridge   # rig PC
-powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role motion   # capture PC
+powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role bridge   # Rig PC
+powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role motion   # Capture PC
 ```
 On one PC, make both. Each opens a small window with START/STOP and live status.
 - **GTA Wheel Bridge:** starts the bridge, opens SimHub and chiaki-ng. Buttons for

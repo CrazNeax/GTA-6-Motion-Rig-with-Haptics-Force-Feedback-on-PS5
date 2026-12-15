@@ -2,7 +2,7 @@
 
 GTA 6 on PS5 outputs no telemetry, so this script works out the car's motion
 from the picture itself (optical flow on the Elgato capture feed) and streams
-it to SimHub on the rig PC over the LAN.
+it to SimHub on the Rig PC over the LAN.
 
 Runs on the CAPTURE PC (where the capture card is). The game itself goes
 PS5 -> capture card passthrough -> monitor, so gameplay gets zero added lag;
@@ -625,7 +625,7 @@ def draw_preview(frame: np.ndarray, tel: Telemetry, enabled: bool, fm: FrameMoti
 
 
 class ControlLink:
-    """Receives driving-mode on/off from the wheel bridge on the rig PC.
+    """Receives driving-mode on/off from the wheel bridge on the Rig PC.
 
     The bridge repeats its state every 0.5 s. If nothing valid arrives for
     `timeout_s` (bridge closed, PC asleep, cable out) the link reports lost and
@@ -841,9 +841,9 @@ def main() -> None:
     ap.add_argument("--fps", type=int, default=60)
     ap.add_argument("--udp", action="append", default=[],
                     help="send JSON telemetry to host:port; repeat for several targets "
-                         "(e.g. the wheel bridge on the rig PC)")
+                         "(e.g. the wheel bridge on the Rig PC)")
     ap.add_argument("--simhub", metavar="HOST[:PORT]",
-                    help="send SimHub 'GTA 6 Motion' binary telemetry to the rig PC "
+                    help="send SimHub 'GTA 6 Motion' binary telemetry to the Rig PC "
                          f"(default port {SIMHUB_DEFAULT_PORT})")
     ap.add_argument("--dry-run", action="store_true",
                     help="print values to the console; also disables --simhub so the rig can't move")
@@ -851,7 +851,7 @@ def main() -> None:
     ap.add_argument("--start-on", action="store_true", help="start with motion enabled (no wheel toggle)")
     ap.add_argument("--control-port", type=int, default=0,
                     help="listen for the wheel bridge's DRIVING MODE button on this UDP port (e.g. 20802)")
-    ap.add_argument("--control-from", help="only accept driving-mode packets from this IP (the rig PC)")
+    ap.add_argument("--control-from", help="only accept driving-mode packets from this IP (the Rig PC)")
     ap.add_argument("--realtime", action="store_true", help="play files at their real speed")
     ap.add_argument("--tuning", help="JSON file overriding DEFAULT_TUNING keys")
     ap.add_argument("--stop-on-stdin", action="store_true",

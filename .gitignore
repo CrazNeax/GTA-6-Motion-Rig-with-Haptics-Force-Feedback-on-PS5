@@ -8,5 +8,5 @@ scripts/gta_wheel_bridge.json
 *.mkv
 # per-PC launcher settings (IPs, app paths)
 launcher/launcher_settings.json
-# bridge --log drive recordings (rig PC, large)
+# bridge --log drive recordings (Rig PC, large)
 drive_log*.csv

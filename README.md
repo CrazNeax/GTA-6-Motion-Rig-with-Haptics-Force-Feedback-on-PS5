@@ -44,12 +44,12 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 ## Setups
 | | One PC (most people) | Two PCs |
 |---|---|---|
-| Picture for motion | screen capture of the Remote Play window, or OBS Virtual Camera | capture card on the second PC |
-| Pros | nothing extra to buy | the capture PC does the video work; the game can go through the card's passthrough with no added lag |
-| Cons | the PC decodes the stream, tracks motion and runs the rig at once: a slower PC can lag or stutter | two PCs, a capture card |
+| Picture for motion | Screen capture of the Remote Play window, or OBS Virtual Camera | Capture card on the second PC |
+| Pros | Nothing extra to buy | The Capture PC does the video work; the game can go through the card's passthrough with no added lag |
+| Cons | The PC decodes the stream, tracks motion and runs the rig at once: a slower PC can lag or stutter | Two PCs, a capture card |
 
-In the videos the two PCs are called the **Sim PC** (here: **rig PC**, with the
-wheel, SimHub and Remote Play) and the **Stream PC** (here: **capture PC**, with
+In the videos the two PCs are called the **Sim PC** (here: **Rig PC**, with the
+wheel, SimHub and Remote Play) and the **Stream PC** (here: **Capture PC**, with
 the capture card and the motion app).
 
 ## Quick start with Claude Code (recommended)

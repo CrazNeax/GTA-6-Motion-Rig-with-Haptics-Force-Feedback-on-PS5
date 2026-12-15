@@ -6,12 +6,12 @@ controller with force feedback. They are probably not a developer. Use plain
 words, one step at a time, and check each step works before the next.
 
 ## 1. Ask first (one short message)
-- **One PC or two?** One PC: the game runs in chiaki-ng on the rig PC and
+- **One PC or two?** One PC: the game runs in chiaki-ng on the Rig PC and
   motion reads the screen. Two PCs: a capture card on a second PC reads the
   PS5's HDMI.
 - **For one PC:** do they have OBS? (OBS Virtual Camera is faster than the
   built-in screen grab, especially on ultrawides.) Which monitor shows the game?
-- **For two PCs:** the rig PC's and the capture PC's IP addresses (run
+- **For two PCs:** the Rig PC's and the Capture PC's IP addresses (run
   `ipconfig` on each), and which capture card.
 - **Wheel base, pedals, handbrake, shifter** (brand and model).
 - **Motion platform** and whether it runs through **SimHub** (this repo only
@@ -26,7 +26,7 @@ words, one step at a time, and check each step works before the next.
   Settings → System → Remote Play → Link Device). Stream at 1080p 60 fps,
   hardware decoding.
 - SimHub: run `powershell -ExecutionPolicy Bypass -File simhub\register_simhub.ps1`
-  on the rig PC, then restart SimHub. The game "GTA 6 Motion" appears.
+  on the Rig PC, then restart SimHub. The game "GTA 6 Motion" appears.
 Full steps: [docs/SETUP.md](docs/SETUP.md).
 
 ## 3. Configure (adapt to their gear)
@@ -34,8 +34,8 @@ Full steps: [docs/SETUP.md](docs/SETUP.md).
   `--ffb-test`. If the test pushes left, set `"ffb": {"invert": true}`.
   Their wheel software's steering angle: start at 270°.
 - **Where things talk:** `driving_mode.motion_host` in
-  `scripts/gta_wheel_bridge.json` = the capture PC's IP, or `127.0.0.1` on one PC.
-  The motion app's "Rig PC IP" = the rig PC's IP, or `127.0.0.1` on one PC.
+  `scripts/gta_wheel_bridge.json` = the Capture PC's IP, or `127.0.0.1` on one PC.
+  The motion app's "Rig PC IP" = the Rig PC's IP, or `127.0.0.1` on one PC.
 - **Capture source** in the motion app: `0`/`1`… for a capture card or OBS
   Virtual Camera (`python scripts/gta_motion.py --list-devices`), or
   `screen` / `screen:2` / `screen:1:x,y,w,h` to grab a monitor or part of it.
