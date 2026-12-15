@@ -12,6 +12,23 @@ the game has no wheel support and sends no telemetry.
 > Not affiliated with Rockstar Games, Take-Two or Sony. GTA and PlayStation are
 > their trademarks. This project only reads the video your console already shows.
 
+## This is a stopgap, not the ideal way
+GTA 6 doesn't send out telemetry or support wheels, so this project **estimates**
+the car's motion from the picture and **passes your wheel through Remote Play**.
+It works well, but it's a workaround:
+
+- **Motion is estimated, not measured.** Real telemetry gives the game's own
+  physics (exact speed, g-forces, suspension, wheel slip). Reading the picture
+  can be fooled by camera moves, cutscenes and other cars.
+- **It adds latency.** The picture has to be captured and analysed before the rig
+  moves, and the wheel goes through Remote Play, which adds a little input lag.
+
+If Rockstar ever adds telemetry output (as racing games like Gran Turismo 7 and
+Forza do), send that straight to your motion platform instead, for more accurate
+movement and less delay. If they add native wheel support with force feedback,
+plug the wheel in directly and drop Remote Play too. Until then, this is the
+best we've got.
+
 ## How it works (short version)
 ```
 PS5 ──Remote Play──> PC: chiaki-ng window (game on screen)
