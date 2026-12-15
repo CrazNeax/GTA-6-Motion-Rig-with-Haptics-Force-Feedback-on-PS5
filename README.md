@@ -1,4 +1,4 @@
-# GTA 6 Motion Rig
+# GTA 6 Motion Rig with Haptics & Force Feedback on PS5
 
 Play **GTA 6 on PS5** with a **wheel, pedals and a motion sim rig**, even though
 the game has no wheel support and sends no telemetry.
@@ -52,6 +52,21 @@ In the videos the two PCs are called the **Sim PC** (here: **Rig PC**, with the
 wheel, SimHub and Remote Play) and the **Stream PC** (here: **Capture PC**, with
 the capture card and the motion app).
 
+## What you need
+- PS5 with Remote Play on, wired to your router.
+- A Windows PC (or two). Python 3.12+.
+- For the easy setup: a [Claude Code](https://claude.com/claude-code) subscription (paid), and [Git](https://git-scm.com/downloads) if you want to clone.
+- [chiaki-ng](https://github.com/streetpea/chiaki-ng/releases) (free Remote Play client).
+- A wheel Windows sees as a game controller (built and tested on a Moza
+  direct-drive base; force feedback needs a base that supports DirectInput effects).
+- For motion: a rig driven by [SimHub](https://www.simhubdash.com/) with its motion feature.
+
+## Safety
+Direct-drive wheels and motion actuators can hurt you. Force feedback is capped
+at 30% by default and fades in. Motion fades in and out, and is clamped and
+rate-limited. For your first runs, keep your wheel software's and SimHub's own
+limits low, and keep your e-stop within reach. You use this at your own risk.
+
 ## Set it up the easy way: let Claude Code do it
 This project is free. **Claude Code is a paid subscription**, and it's what reads
 this repo and adapts the scripts and settings to your own PC, wheel and rig.
@@ -65,7 +80,7 @@ python.exe to PATH") and [Claude Code](https://claude.com/claude-code).
   git clone https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5.git gta6-motion-rig
   ```
 - **No Git?** Click the green **Code** button at the top of this page →
-  **Download ZIP**, then extract it somewhere like `C:\gta6-motion-rig`.
+  **Download ZIP**, extract it, and rename the folder to `gta6-motion-rig`.
 - **Already have it?** Get the latest version with `git pull` in that folder.
 
 **3. Open Claude Code in that folder:**
@@ -73,6 +88,7 @@ python.exe to PATH") and [Claude Code](https://claude.com/claude-code).
 cd gta6-motion-rig
 claude
 ```
+(Or open the folder in the Claude desktop app's **Code** tab.)
 Claude Code reads [CLAUDE.md](CLAUDE.md) and the rest of this repo, so it knows
 how everything works.
 
@@ -118,8 +134,9 @@ Full details for each step are in [docs/SETUP.md](docs/SETUP.md).
 2. **Install:** Python 3.12+, then `python -m pip install -r requirements.txt`
    (one PC) or the Rig PC / Capture PC files (two PCs). Accept the ViGEmBus prompt.
 3. **chiaki-ng** (Rig PC): link your PS5 with the PIN; stream 1080p, 60 fps.
-4. **SimHub** (Rig PC, for motion): run `simhub\register_simhub.ps1`, restart
-   SimHub; **GTA 6 Motion** appears.
+4. **SimHub** (Rig PC, for motion): run
+   `powershell -ExecutionPolicy Bypass -File simhub\register_simhub.ps1`, then
+   restart SimHub; **GTA 6 Motion** appears.
 5. **Wheel software:** steering angle 270°, max torque around 40% at first, low
    spring and damper.
 6. **Wheel bridge:** `python scripts/gta_wheel_bridge.py --list`, then
@@ -127,26 +144,13 @@ Full details for each step are in [docs/SETUP.md](docs/SETUP.md).
    `--ffb-test`.
 7. **Capture source:** a capture card or OBS Virtual Camera (`0`, `1`…), or
    `screen` to grab the monitor showing chiaki-ng. Test on a recording first.
-8. **Desktop apps:** `launcher\make_shortcut.ps1 -Role bridge` (Rig PC) and
-   `-Role motion` (Capture PC); on one PC, make both. Set the Rig PC IP
-   (`127.0.0.1` on one PC).
+8. **Desktop apps:**
+   `powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role bridge`
+   on the Rig PC, and the same with `-Role motion` on the Capture PC (on one PC,
+   make both). In GTA Motion, set the Rig PC IP (`127.0.0.1` on one PC).
 9. **Play:** open GTA Wheel Bridge, then GTA Motion, connect chiaki-ng, get in a
    car and press the driving-mode button (two taps = on).
 10. **Tune** one setting at a time: see the tables in [docs/SETUP.md](docs/SETUP.md#tuning).
-
-## What you need
-- PS5 with Remote Play on, wired to your router.
-- A Windows PC (or two). Python 3.12+.
-- [chiaki-ng](https://github.com/streetpea/chiaki-ng/releases) (free Remote Play client).
-- A wheel Windows sees as a game controller (built and tested on a Moza
-  direct-drive base; force feedback needs a base that supports DirectInput effects).
-- For motion: a rig driven by [SimHub](https://www.simhubdash.com/) with its motion feature.
-
-## Safety
-Direct-drive wheels and motion actuators can hurt you. Force feedback is capped
-at 30% by default and fades in. Motion fades in and out, and is clamped and
-rate-limited. For your first runs, keep your wheel software's and SimHub's own
-limits low, and keep your e-stop within reach. You use this at your own risk.
 
 ## Tests
 ```powershell
