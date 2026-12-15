@@ -12,7 +12,7 @@ the game has no wheel support and sends no telemetry.
 > Not affiliated with Rockstar Games, Take-Two or Sony. GTA and PlayStation are
 > their trademarks. This project only reads the video your console already shows.
 
-## This is a stopgap, not the ideal way
+## This Is a Stopgap, Not the Ideal Way
 GTA 6 doesn't send out telemetry or support wheels, so this project **estimates**
 the car's motion from the picture and **passes your wheel through Remote Play**.
 It works well, but it's a workaround:
@@ -29,7 +29,7 @@ movement and less delay. If they add native wheel support with force feedback,
 plug the wheel in directly and drop Remote Play too. Until then, this is the
 best we've got.
 
-## How it works (short version)
+## How It Works (Short Version)
 ```
 PS5 ──Remote Play──> PC: chiaki-ng window (game on screen)
                         ^ virtual Xbox controller        │ the picture
@@ -52,7 +52,7 @@ In the videos the two PCs are called the **Sim PC** (here: **Rig PC**, with the
 wheel, SimHub and Remote Play) and the **Stream PC** (here: **Capture PC**, with
 the capture card and the motion app).
 
-## What you need
+## What You Need
 - PS5 with Remote Play on, wired to your router.
 - A Windows PC (or two). Python 3.12+.
 - For the easy setup: a [Claude Code](https://claude.com/claude-code) subscription (paid), and [Git](https://git-scm.com/downloads) if you want to clone.
@@ -67,67 +67,104 @@ at 30% by default and fades in. Motion fades in and out, and is clamped and
 rate-limited. For your first runs, keep your wheel software's and SimHub's own
 limits low, and keep your e-stop within reach. You use this at your own risk.
 
-## Set it up the easy way: let Claude Code do it
-This project is free. **Claude Code is a paid subscription**, and it's what reads
-this repo and adapts the scripts and settings to your own PC, wheel and rig.
+## Set It Up the Easy Way: Let Claude Code Do It
+This project is free. **Claude Code is a paid subscription**, and it does the
+work: it downloads this repo, installs what's needed and adapts everything to
+your own PC, wheel and rig. You just copy and paste the prompts below.
 
-**1. Install** [Python 3.12+](https://www.python.org/downloads/) (tick "Add
-python.exe to PATH") and [Claude Code](https://claude.com/claude-code).
+**Before you start:** install [Claude Code](https://claude.com/claude-code),
+make an empty folder (for example `C:\gta6-motion-rig`), and open Claude Code
+in it (or open that folder in the Claude desktop app's **Code** tab).
 
-**2. Get the files.** Pick one:
-- **Clone it** (needs [Git](https://git-scm.com/downloads)):
-  ```powershell
-  git clone https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5.git gta6-motion-rig
-  ```
-- **No Git?** Click the green **Code** button at the top of this page →
-  **Download ZIP**, extract it, and rename the folder to `gta6-motion-rig`.
-- **Already have it?** Get the latest version with `git pull` in that folder.
-
-**3. Open Claude Code in that folder:**
-```powershell
-cd gta6-motion-rig
-claude
-```
-(Or open the folder in the Claude desktop app's **Code** tab.)
-Claude Code reads [CLAUDE.md](CLAUDE.md) and the rest of this repo, so it knows
-how everything works.
-
-**4. Tell it everything about your setup.** The AI only knows what you tell it,
-so list *every single thing* you use. Copy this, fill it in and send it:
+### Easiest: One Prompt Does It All
+Copy this, paste it into Claude Code and press Enter. Claude Code downloads the
+project, asks you about your gear, sets everything up and then helps you test.
 ```text
-Set this up for my rig. Here is everything I use:
-- PCs: one or two? For each: CPU, GPU, RAM, Windows version
-- Console: PS5 or PS5 Pro? Wired to the router or Wi-Fi?
-- Capture card: brand and model, or none
-- Monitor(s): size and resolution, which one shows the game
-- Wheel base, wheel rim, pedals, handbrake, shifter: brand and model of each
-- Wheel software: e.g. Moza Pit House, Fanatec, Simucube
-- Motion software: SimHub or something else (name and version)
-- Motion rig: brand, model, how many actuators / degrees of freedom
-- Haptics: bass shakers, pedal rumble, anything else
-- Other software: OBS, anything that might clash
-- What I want most: e.g. strong road feel, smooth motion, lowest delay
-Check what is compatible, tell me what needs to change, and set it up for me.
+Set up this project for me from start to finish: https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5
+1. Download it into this folder (git clone, or the ZIP from
+   https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5/archive/refs/heads/main.zip if Git isn't installed).
+2. Read CLAUDE.md, README.md and docs/SETUP.md, and follow CLAUDE.md.
+3. Install everything it needs, including Python 3.12+ if I don't have it.
+4. Ask me about every part of my setup: PCs (CPU, GPU, RAM), PS5 or PS5 Pro,
+   capture card, monitors, wheel base, rim, pedals, handbrake, shifter, wheel
+   software, motion software (SimHub or other), motion rig, haptics, OBS, and
+   what I want most. Then tell me what is and isn't compatible.
+5. Set it up for my gear one step at a time. Tell me exactly what to click or
+   press on my side (PS5, wheel software, SimHub) and test each step.
+6. Then help me test in game: start with low force feedback and low motion,
+   ask me what feels wrong after each drive, change one setting at a time,
+   and keep every safety limit unless I clearly say yes.
 ```
-Claude Code checks what works with your gear, installs what's needed, and
-changes the scripts and settings to fit. Answer its questions, accept the
-**ViGEmBus** driver prompt, and allow Python on **Private** networks if Windows
-Firewall asks.
+That's it. Answer its questions as you go, accept the **ViGEmBus** driver
+prompt, and allow Python on **Private** networks if Windows Firewall asks.
 
-> This repo drives motion **through SimHub**. If you use other motion software,
-> say so: Claude Code can check whether it can take this data, but it may not.
+**Want more control?** Use these prompts one at a time instead.
 
-**5. Test in game and tweak, back and forth.** This is where the real work is.
-1. Start safe: low force feedback in your wheel software, low motion intensity
-   in SimHub, e-stop within reach.
-2. Drive, then tell Claude Code **exactly** what feels wrong, e.g. "the rig
-   leans too much when I brake", "the wheel is too heavy at high speed",
-   "bumps feel late".
-3. Let it change **one thing at a time**, then drive again.
-4. Repeat until it feels right. Expect a few sessions; every rig is different.
-   Ask Claude Code to note what it changed, so you can undo anything.
+### Prompt 1: Download and Get Ready
+```text
+Download this project into this folder: https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5
+Use git clone if Git is installed; if not, download and extract the ZIP from
+https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5/archive/refs/heads/main.zip
+Then read CLAUDE.md, README.md and docs/SETUP.md and follow CLAUDE.md as your
+instructions. Check that Python 3.12 or newer is installed and help me install
+it if not. Don't change any settings yet: first ask me about my setup.
+```
 
-## Set it up yourself, step by step
+### Prompt 2: Tell It Everything About Your Setup
+The AI only knows what you tell it, so list **every single thing** you use.
+Fill in the brackets, delete lines that don't apply, and send it:
+```text
+Here is everything I use:
+- PCs: [one or two] | for each: CPU [ ], GPU [ ], RAM [ ], Windows [10/11]
+- Console: [PS5 / PS5 Pro], connected to the router by [cable / Wi-Fi]
+- Capture card: [brand and model, or none]
+- Monitor(s): [size and resolution], the game shows on [which one]
+- Wheel base: [brand and model]   Wheel rim: [ ]
+- Pedals: [ ]   Handbrake: [ or none ]   Shifter: [ or none ]
+- Wheel software: [e.g. Moza Pit House, Fanatec, Simucube]
+- Motion software: [SimHub version, or something else]
+- Motion rig: [brand, model, number of actuators / degrees of freedom, or none]
+- Haptics: [bass shakers, pedal rumble, or none]
+- Other software: [OBS, anything else running while I play]
+- What I want most: [e.g. strong road feel / smooth motion / lowest delay]
+Check what is compatible with this project, tell me what won't work, and
+set it up for my gear one step at a time. Tell me exactly what to click or
+press on my side (PS5, wheel software, SimHub), and test each step before
+moving on.
+```
+Answer its questions, accept the **ViGEmBus** driver prompt, and allow Python
+on **Private** networks if Windows Firewall asks.
+
+> This project drives motion **through SimHub**. If you use other motion
+> software, Claude Code will check whether it can take this data, but it may not.
+
+### Prompt 3: Test in Game and Tweak (Repeat This One)
+Start safe: low force feedback in your wheel software, low motion intensity in
+SimHub, and your e-stop within reach. Drive, then send this, describing
+**exactly** what felt wrong:
+```text
+I just tested in game. Here's what felt wrong: [e.g. the rig leans too much
+when I brake / the wheel is too heavy at high speed / bumps feel late].
+Change ONE setting to fix it, tell me which one and its old value, and keep
+every safety limit as it is unless I clearly say yes.
+```
+Drive again and repeat until it feels right. Expect a few sessions: every rig
+is different.
+
+### Prompt 4: Save Your Settings
+```text
+I'm happy with how it feels now. List every setting you changed from the
+defaults, with the old and new values, and make sure my settings are saved
+so they stay when I update this project.
+```
+
+### Later: Update to the Newest Version
+```text
+Update this project to the newest version from https://github.com/CrazNeax/GTA-6-Motion-Rig-with-Haptics-Force-Feedback-on-PS5
+and keep all my personal settings.
+```
+
+## Set It Up Yourself, Step by Step
 Full details for each step are in [docs/SETUP.md](docs/SETUP.md).
 1. **PS5:** turn on Remote Play, allow it in rest mode, and plug it into your
    router with a cable.
