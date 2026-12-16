@@ -40,6 +40,7 @@ If the bridge goes quiet for 3 s, motion switches OFF on its own (fail-safe).
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import math
 import os
@@ -47,6 +48,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -487,20 +489,126 @@ class DryRunSender:
         sys.stdout.flush()
 
 
+def _ipv4(text: str) -> str | None:
+    try:
+        ip = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    return str(ip) if isinstance(ip, ipaddress.IPv4Address) else None
+
+
+def resolve_lan_ipv4(name: str) -> str | None:
+    """The LAN IPv4 address of a PC name ("SIM-PC" or "SIM-PC.local").
+    Only private addresses count: link-local (169.254.x, a cable with no
+    DHCP), VPN/CGNAT ranges like 100.64.x (used by some VPNs) and public addresses are
+    skipped, so a name can't send rig data off the home network. Loopback
+    only if that is all the name gives (this PC). A bare name that doesn't
+    resolve is retried as NAME.local (mDNS): on a Public network Windows
+    answers that but not the bare name."""
+    try:
+        infos = socket.getaddrinfo(name, None, socket.AF_INET, socket.SOCK_DGRAM)
+    except (OSError, UnicodeError):
+        if "." in name:
+            return None
+        return resolve_lan_ipv4(name + ".local")
+    lan, loop = [], []
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_loopback:
+            loop.append(str(ip))
+        elif ip.is_private and not ip.is_link_local and ip not in ipaddress.ip_network("100.64.0.0/10"):
+            lan.append(str(ip))
+    if lan:
+        # 192.168.x first (home routers), then 10.x / 172.16-31.x
+        lan.sort(key=lambda a: (not a.startswith("192.168."), a))
+        return lan[0]
+    return loop[0] if loop else None
+
+
+class PeerAddress:
+    """The other PC, given as an IPv4 address or as a PC name.
+
+    A fixed IPv4 never changes. A name is looked up in the background, then
+    again every `refresh_s`, so a router handing out new addresses doesn't
+    break the rig (home routers often do that after a restart). A failed
+    lookup keeps the last good address; until the first one succeeds `ip` is
+    None and nothing is sent to, or accepted from, that PC."""
+
+    def __init__(self, host: str, refresh_s: float = 10.0, resolver=resolve_lan_ipv4,
+                 background: bool = True) -> None:
+        self.host = host.strip()
+        self.fixed = _ipv4(self.host)
+        self.refresh_s = refresh_s
+        self.resolver = resolver
+        self._ip = self.fixed
+        self._stop = threading.Event()
+        if self.fixed is None and background:
+            threading.Thread(target=self._loop, name=f"lookup {self.host}", daemon=True).start()
+
+    @property
+    def ip(self) -> str | None:
+        return self._ip
+
+    def refresh(self) -> str | None:
+        """Look the name up once (blocking); returns the address in use."""
+        if self.fixed is not None:
+            return self.fixed
+        new = self.resolver(self.host)
+        if new and new != self._ip:
+            old, self._ip = self._ip, new
+            if old is None:
+                print(f"Found {self.host} at {new}.")
+            else:
+                print(f"{self.host} moved: {old} -> {new}.")
+            sys.stdout.flush()
+        elif not new and self._ip is None:
+            print(f"Can't find {self.host} on the network yet (is it on? same network?). Retrying.")
+            sys.stdout.flush()
+        return self._ip
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self.refresh()
+            self._stop.wait(self.refresh_s if self._ip else 3.0)
+
+    def close(self) -> None:
+        self._stop.set()
+
+    def __str__(self) -> str:
+        if self.fixed is not None or self._ip is None:
+            return self.host
+        return f"{self.host} ({self._ip})"
+
+
+def split_target(target: str, default_port: int | None = None) -> tuple[str, int]:
+    host, sep, port = target.rpartition(":")
+    if not sep:
+        if default_port is None:
+            raise ValueError(f"{target!r} needs a :port")
+        return target, default_port
+    return host, int(port)
+
+
 class JsonUdpSender:
     """JSON packets over UDP: feeds the wheel bridge's road-feel FFB.
     SimHub gets its own binary format from SimHubSender."""
 
-    def __init__(self, target: str) -> None:
-        host, port = target.rsplit(":", 1)
-        self.addr = (host, int(port))
+    def __init__(self, target: str, peer: PeerAddress | None = None) -> None:
+        host, self.port = split_target(target)
+        self.peer = peer or PeerAddress(host)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.seq = 0
 
     def send(self, tel: Telemetry, enabled: bool) -> None:
         self.seq += 1
+        ip = self.peer.ip
+        if ip is None:
+            return  # name not found yet
         pkt = {"seq": self.seq, "t": time.time(), "on": enabled, **tel.as_dict()}
-        self.sock.sendto(json.dumps(pkt).encode(), self.addr)
+        try:
+            self.sock.sendto(json.dumps(pkt).encode(), (ip, self.port))
+        except OSError:
+            pass  # network blip: the next frame sends again
 
 
 # SimHub "GTA 6 Motion" external-sim definition (simhub/GTA6Motion.simdef).
@@ -531,9 +639,10 @@ class SimHubSender:
     driving mode OFF they're zero; IsUserInControl is 1 only while motion is
     on or still fading out, so SimHub can park the rig the rest of the time."""
 
-    def __init__(self, target: str, tune: dict, sock=None, clock=time.perf_counter) -> None:
-        host, _, port = target.partition(":")
-        self.addr = (host, int(port) if port else SIMHUB_DEFAULT_PORT)
+    def __init__(self, target: str, tune: dict, sock=None, clock=time.perf_counter,
+                 peer: PeerAddress | None = None) -> None:
+        host, self.port = split_target(target, SIMHUB_DEFAULT_PORT)
+        self.peer = peer or PeerAddress(host)
         self.tune = tune
         self.sock = sock or socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.clock = clock
@@ -573,9 +682,15 @@ class SimHubSender:
             _finite(max(0.0, tel.speed) * t["simhub_speed_kmh"]),
         )
 
+    @property
+    def addr(self) -> tuple[str, int]:
+        return (self.peer.ip or self.peer.host, self.port)
+
     def send(self, tel: Telemetry, in_control: bool) -> None:
+        if self.peer.ip is None:
+            return  # name not found yet
         try:
-            self.sock.sendto(self.pack(tel, in_control), self.addr)
+            self.sock.sendto(self.pack(tel, in_control), (self.peer.ip, self.port))
         except OSError:
             self.errors += 1  # network blip: the next frame sends again
 
@@ -630,11 +745,16 @@ class ControlLink:
     The bridge repeats its state every 0.5 s. If nothing valid arrives for
     `timeout_s` (bridge closed, PC asleep, cable out) the link reports lost and
     motion is switched OFF: the rig must never keep moving without the wheel
-    side being alive. Malformed, oversized or foreign packets are ignored."""
+    side being alive. Malformed, oversized or foreign packets are ignored.
+    allowed_sender (an IPv4, a PC name or a PeerAddress) is the only PC
+    packets are taken from; while a name isn't found yet, none are."""
 
-    def __init__(self, port: int, allowed_sender: str = "", timeout_s: float = 3.0,
+    def __init__(self, port: int, allowed_sender: "str | PeerAddress" = "", timeout_s: float = 3.0,
                  bind: str = "0.0.0.0", sock=None) -> None:
-        self.allowed = allowed_sender.strip()
+        if isinstance(allowed_sender, PeerAddress):
+            self.allowed = allowed_sender
+        else:
+            self.allowed = PeerAddress(allowed_sender) if allowed_sender.strip() else None
         self.timeout_s = timeout_s
         self.last_rx = None
         self.state = False
@@ -645,8 +765,10 @@ class ControlLink:
         self.sock = sock
 
     def handle(self, data: bytes, addr: tuple, now: float) -> bool:
-        if self.allowed and addr[0] != self.allowed:
-            return False
+        if self.allowed is not None:
+            ip = self.allowed.ip
+            if ip is None or addr[0] != ip:
+                return False
         if len(data) > 512:
             return False
         try:
@@ -724,24 +846,34 @@ def run(args: argparse.Namespace) -> None:
         sys.exit(f"Could not open source {args.source!r}. Is OBS holding the card? Try --list-devices.")
     file_dt = 1.0 / (cap.get(cv2.CAP_PROP_FPS) or 60.0) if is_file else 0.0
 
+    peers: dict[str, PeerAddress] = {}
+
+    def peer(host: str) -> PeerAddress:
+        """One shared lookup per PC name, for all its streams."""
+        host = host.strip()
+        if host.lower() not in peers:
+            peers[host.lower()] = PeerAddress(host)
+        return peers[host.lower()]
+
     senders = []
     if args.dry_run or not (args.udp or args.simhub):
         senders.append(DryRunSender())
     for target in args.udp:
-        senders.append(JsonUdpSender(target))
+        senders.append(JsonUdpSender(target, peer(split_target(target)[0])))
     simhub = None
     if args.simhub and args.dry_run:
         print("--dry-run: SimHub output disabled (nothing will move the rig).")
     elif args.simhub:
-        simhub = SimHubSender(args.simhub, tune)
-        print(f"SimHub telemetry -> {simhub.addr[0]}:{simhub.addr[1]} "
+        simhub = SimHubSender(args.simhub, tune,
+                              peer=peer(split_target(args.simhub, SIMHUB_DEFAULT_PORT)[0]))
+        print(f"SimHub telemetry -> {simhub.peer}:{simhub.port} "
               f"({SIMHUB_PACKET_LENGTH}-byte 'GTA 6 Motion' packets)")
 
     est = FlowEstimator()
     body = CarBodyTracker()
     link = None
     if args.control_port:
-        link = ControlLink(args.control_port, args.control_from or "")
+        link = ControlLink(args.control_port, peer(args.control_from) if args.control_from else "")
         if args.start_on:
             print("--start-on ignored: the wheel's driving-mode button is in charge.")
     model = MotionModel(tune, enabled=args.start_on and not link)
@@ -851,7 +983,8 @@ def main() -> None:
     ap.add_argument("--start-on", action="store_true", help="start with motion enabled (no wheel toggle)")
     ap.add_argument("--control-port", type=int, default=0,
                     help="listen for the wheel bridge's DRIVING MODE button on this UDP port (e.g. 20802)")
-    ap.add_argument("--control-from", help="only accept driving-mode packets from this IP (the Rig PC)")
+    ap.add_argument("--control-from", help="only accept driving-mode packets from this PC (its IP, or its name, "
+                         "e.g. SIM-PC or SIM-PC.local, looked up again if the router changes it)")
     ap.add_argument("--realtime", action="store_true", help="play files at their real speed")
     ap.add_argument("--tuning", help="JSON file overriding DEFAULT_TUNING keys")
     ap.add_argument("--stop-on-stdin", action="store_true",

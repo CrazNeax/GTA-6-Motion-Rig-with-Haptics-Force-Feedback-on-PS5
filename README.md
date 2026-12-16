@@ -184,10 +184,54 @@ Full details for each step are in [docs/SETUP.md](docs/SETUP.md).
 8. **Desktop apps:**
    `powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role bridge`
    on the Rig PC, and the same with `-Role motion` on the Capture PC (on one PC,
-   make both). In GTA Motion, set the Rig PC IP (`127.0.0.1` on one PC).
+   make both). In GTA Motion, set the Rig PC (`127.0.0.1` on one PC; on two PCs,
+   its name: see [Connect Them by Name](#two-pcs-connect-them-by-name-recommended)).
 9. **Play:** open GTA Wheel Bridge, then GTA Motion, connect chiaki-ng, get in a
    car and press the driving-mode button (two taps = on).
 10. **Tune** one setting at a time: see the tables in [docs/SETUP.md](docs/SETUP.md#tuning).
+
+## Two PCs: Connect Them by Name (Recommended)
+Your router can give your PCs new IP addresses, for example after it restarts.
+If the apps are set up with IP addresses, they lose each other, and GTA Motion
+says **"waiting for the wheel bridge…"**. Use each PC's **name** instead and they
+find each other again by themselves.
+
+**Set it up (once, takes 2 minutes):**
+1. On **each** PC, open PowerShell, type `hostname` and press Enter. That's the
+   PC's name. Write both down.
+2. **Capture PC:** in the **GTA Motion** window, type the **Rig PC's name** in
+   **Rig PC IP or name**.
+3. **Rig PC:** open `scripts/gta_wheel_bridge.json` and change these two values
+   to the **Capture PC's name** (leave everything else as it is):
+   - `"allowed_sender"` (in the `"telemetry"` part)
+   - `"motion_host"` (in the `"driving_mode"` part)
+4. Close and reopen both apps. When it works, the log says
+   **"Found (name) at (address)"** and both windows show they're connected.
+
+Everything on one PC? Skip this and keep `127.0.0.1`.
+
+Rather not edit files? Paste this into Claude Code on each PC:
+```text
+Set this project up to find my other PC by its name instead of its IP address,
+as the README's "Connect Them by Name" section says. Run hostname here, ask me
+for the other PC's name, change the settings, restart the app and check it connects.
+```
+
+**How it works:**
+- Each app asks your network "where is this PC?" when it starts, then again
+  every 10 seconds. If the router moves a PC, the apps follow it within seconds.
+- If the plain name gets no answer, it tries `name.local` automatically (Windows
+  answers that even when the network is set to Public).
+- **Safe by design:** it only uses addresses on your home network, never internet
+  or VPN addresses. It only listens to the PC with that name. Until it finds that
+  PC, nothing is sent and the rig stays still.
+
+**If it can't find the other PC:**
+- Both PCs must be on the same router (same Wi-Fi or cable network).
+- Try typing the name with `.local` on the end.
+- Or type the IP address instead (run `ipconfig`, look for "IPv4 Address").
+- Best fix of all: in your router's settings, give each PC and the PS5 a fixed
+  address ("DHCP reservation"). That also keeps the PS5 easy for chiaki-ng to find.
 
 ## Tests
 ```powershell

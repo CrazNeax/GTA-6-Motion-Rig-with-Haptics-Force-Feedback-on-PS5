@@ -23,7 +23,8 @@ def test_motion_command_uses_sim_ip_everywhere():
     assert cmd[cmd.index("--control-port") + 1] == "20802"
 
 
-@pytest.mark.parametrize("ip", ["", "10.0.0", "999.1.1.1", "pc.local", "1.2.3.4; calc", "::1"])
+@pytest.mark.parametrize("ip", ["", "10.0.0", "999.1.1.1", "1.2.3.4; calc", "::1", "-pc", "--udp",
+                                "pc name", "pc.local.", "a" * 64, "pc/../x", "pc;calc"])
 def test_motion_command_rejects_bad_ip(ip):
     with pytest.raises(ValueError):
         gl.build_command("motion", {"sim_ip": ip, "source": "0", "autostart": True})
@@ -150,3 +151,16 @@ def test_missing_or_bad_profile_refused(tmp_path):
 def test_profiles_only_for_motion(tmp_path):
     with pytest.raises(ValueError):
         gl.build_command("bridge", {}, tmp_path / "x.json")
+
+
+@pytest.mark.parametrize("name", ["SIM-PC", "sim-pc.local", "MY-GAMING-PC", "rig1"])
+def test_motion_command_accepts_pc_name(name):
+    cmd = gl.build_command("motion", {"sim_ip": f" {name} ", "source": "0", "autostart": True})
+    assert cmd[cmd.index("--udp") + 1] == f"{name}:20801"
+    assert cmd[cmd.index("--simhub") + 1] == name
+    assert cmd[cmd.index("--control-from") + 1] == name
+
+
+def test_cant_find_name_shows_in_status():
+    u, _ = gl.parse_line("motion", "Can't find SIM-PC on the network yet (is it on? same network?). Retrying.")
+    assert u["Wheel bridge"][0] == "bad"

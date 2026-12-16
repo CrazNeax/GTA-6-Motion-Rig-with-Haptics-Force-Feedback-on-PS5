@@ -105,6 +105,19 @@ def valid_ipv4(text: str) -> bool:
         return False
 
 
+def valid_host(text: str) -> bool:
+    """An IPv4 address, or a PC name like SIM-PC / sim-pc.local (letters,
+    digits and hyphens per label, no leading hyphen, so it can't be read as
+    a command-line option). Digits-and-dots must be a real IPv4."""
+    t = text.strip()
+    if re.fullmatch(r"[\d.]+", t):
+        return valid_ipv4(t)
+    if len(t) > 253:
+        return False
+    label = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    return re.fullmatch(rf"{label}(?:\.{label})*", t) is not None
+
+
 def child_python() -> str:
     """python.exe next to us (the shortcut runs pythonw.exe, which has no console)."""
     exe = Path(sys.executable)
@@ -142,8 +155,8 @@ def build_command(role: str, s: dict, tuning: Path | None = None) -> list[str]:
         cmd += ["--tuning", str(tuning)]
     if role == "motion":
         ip = s["sim_ip"].strip()
-        if not valid_ipv4(ip):
-            raise ValueError(f"Rig PC IP {ip!r} isn't a valid IPv4 address.")
+        if not valid_host(ip):
+            raise ValueError(f"Rig PC {ip!r} isn't a valid IPv4 address or PC name.")
         src = s["source"].strip()
         if not (src.isdigit() or _screen_source_ok(src)):
             raise ValueError("Capture source must be a device number (a capture card or OBS "
@@ -167,6 +180,8 @@ def parse_line(role: str, line: str) -> tuple[dict, bool]:
             u["Capture"] = ("ok", "capturing")
         elif t.startswith("Could not open source"):
             u["Capture"] = ("bad", "can't open the capture source")
+        elif t.startswith("Can't find ") and "on the network" in t:
+            u["Wheel bridge"] = ("bad", "can't find the Rig PC by name")
         elif t.startswith("Wheel bridge connected"):
             u["Wheel bridge"] = ("ok", "connected")
         elif t.startswith("Lost contact with the wheel bridge"):
@@ -262,7 +277,7 @@ class App:
         sett.pack(fill="x", padx=12)
         self.vars: dict = {}
         if role == "motion":
-            self._entry(sett, 0, "Rig PC IP (127.0.0.1 = this PC)", "sim_ip")
+            self._entry(sett, 0, "Rig PC IP or name (127.0.0.1 = this PC)", "sim_ip")
             self._entry(sett, 1, "Capture source (0, 1… or screen)", "source", width=22)
         else:
             self._path(sett, 0, "SimHub", "simhub_path", "open_simhub")

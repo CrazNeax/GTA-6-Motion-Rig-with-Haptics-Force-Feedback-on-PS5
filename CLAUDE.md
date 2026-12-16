@@ -14,8 +14,8 @@ below. Check each item for compatibility and say plainly what won't work.
   PS5's HDMI.
 - **For one PC:** do they have OBS? (OBS Virtual Camera is faster than the
   built-in screen grab, especially on ultrawides.) Which monitor shows the game?
-- **For two PCs:** the Rig PC's and the Capture PC's IP addresses (run
-  `ipconfig` on each), and which capture card.
+- **For two PCs:** each PC's **name** (run `hostname` on each), and which
+  capture card. Use names, not IPs: routers change IPs, names keep working.
 - **Wheel base, pedals, handbrake, shifter** (brand and model).
 - **Motion platform** and whether it runs through **SimHub** (this repo only
   drives motion through SimHub). No motion rig is fine: the wheel part works alone.
@@ -42,8 +42,12 @@ Full steps: [docs/SETUP.md](docs/SETUP.md).
   `--ffb-test`. If the test pushes left, set `"ffb": {"invert": true}`.
   Their wheel software's steering angle: start at 270°.
 - **Where things talk:** `driving_mode.motion_host` in
-  `scripts/gta_wheel_bridge.json` = the Capture PC's IP, or `127.0.0.1` on one PC.
-  The motion app's "Rig PC IP" = the Rig PC's IP, or `127.0.0.1` on one PC.
+  `scripts/gta_wheel_bridge.json` and `telemetry.allowed_sender` = the Capture
+  PC's name (or IP), or `127.0.0.1` on one PC. The motion app's "Rig PC IP or
+  name" = the Rig PC's name (or IP), or `127.0.0.1` on one PC. Names are looked
+  up every 10 s and `NAME.local` is tried automatically; the log says
+  "Found NAME at ..." when it works. If a name won't resolve, check both PCs are
+  on the same network, try `NAME.local`, or fall back to the IP.
 - **Capture source** in the motion app: `0`/`1`… for a capture card or OBS
   Virtual Camera (`python scripts/gta_motion.py --list-devices`), or
   `screen` / `screen:2` / `screen:1:x,y,w,h` to grab a monitor or part of it.

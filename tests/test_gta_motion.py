@@ -383,3 +383,70 @@ def test_screen_source_grabs_a_frame():
     ok, frame = cap.read()
     cap.release()
     assert ok and not is_file and frame.shape == (180, 320, 3) and frame.flags["C_CONTIGUOUS"]
+
+
+# ---------------------------------------------------------------- PC names (IP changes)
+def _fake_getaddrinfo(table):
+    def gai(name, *a, **k):
+        if name not in table:
+            raise OSError("not found")
+        return [(2, 2, 17, "", (ip, 0)) for ip in table[name]]
+    return gai
+
+
+def test_resolve_prefers_home_lan_and_skips_unsafe(monkeypatch):
+    monkeypatch.setattr(gm.socket, "getaddrinfo", _fake_getaddrinfo({
+        "sim": ["169.254.3.4", "100.101.1.2", "8.8.8.8", "10.0.0.5", "192.168.50.20"],
+        "vpn-only": ["100.101.1.2", "169.254.1.1", "1.1.1.1"],
+        "me": ["127.0.0.1"],
+    }))
+    assert gm.resolve_lan_ipv4("sim") == "192.168.50.20"
+    assert gm.resolve_lan_ipv4("vpn-only") is None  # never sends rig data off the LAN
+    assert gm.resolve_lan_ipv4("me") == "127.0.0.1"
+    assert gm.resolve_lan_ipv4("missing") is None
+
+
+def test_peer_follows_a_changed_address_and_keeps_last_good():
+    answers = ["192.168.50.10", None, "192.168.50.20"]
+    p = gm.PeerAddress("SIM-PC", resolver=lambda n: answers.pop(0), background=False)
+    assert p.ip is None
+    assert p.refresh() == "192.168.50.10"
+    assert p.refresh() == "192.168.50.10"  # lookup failed: keep the last good one
+    assert p.refresh() == "192.168.50.20"
+
+
+def test_fixed_ip_peer_never_looks_up():
+    p = gm.PeerAddress("10.0.0.2", resolver=lambda n: pytest.fail("looked up"), background=False)
+    assert p.ip == "10.0.0.2" and p.refresh() == "10.0.0.2"
+
+
+def test_link_by_name_only_accepts_the_current_address():
+    answers = ["192.168.50.10", "192.168.50.20"]
+    peer = gm.PeerAddress("SIM-PC", resolver=lambda n: answers.pop(0), background=False)
+    l = gm.ControlLink(0, peer, sock=_NoSock())
+    pkt = b'{"cmd": "driving_mode", "on": true, "seq": 1}'
+    assert not l.handle(pkt, ("192.168.50.10", 1), 1.0)  # name not found yet: accept nothing
+    peer.refresh()
+    assert l.handle(pkt, ("192.168.50.10", 1), 1.0)
+    peer.refresh()
+    assert not l.handle(pkt, ("192.168.50.10", 1), 2.0)  # old address no longer trusted
+    assert l.handle(pkt, ("192.168.50.20", 1), 2.0)
+
+
+def test_senders_wait_for_the_name_then_follow_it():
+    answers = ["192.168.50.10", "192.168.50.20"]
+    peer = gm.PeerAddress("SIM-PC", resolver=lambda n: answers.pop(0), background=False)
+    s = gm.SimHubSender("SIM-PC", dict(gm.DEFAULT_TUNING), sock=_CaptureSock(), peer=peer)
+    s.send(gm.Telemetry(), False)
+    assert s.sock.sent == []
+    peer.refresh()
+    s.send(gm.Telemetry(), False)
+    peer.refresh()
+    s.send(gm.Telemetry(), False)
+    assert [a for _, a in s.sock.sent] == [("192.168.50.10", 20800), ("192.168.50.20", 20800)]
+
+
+def test_bare_name_falls_back_to_dot_local(monkeypatch):
+    monkeypatch.setattr(gm.socket, "getaddrinfo", _fake_getaddrinfo({"SIM-PC.local": ["192.168.50.20"]}))
+    assert gm.resolve_lan_ipv4("SIM-PC") == "192.168.50.20"
+    assert gm.resolve_lan_ipv4("SIM-PC.lan") is None  # dotted names aren't guessed at

@@ -361,3 +361,89 @@ def test_confirm_taps_two_for_on_one_for_off_and_capped():
     m.confirm(10.0, True)
     assert m.compute(tel(10), 10.01).rumble <= cap
     assert m.compute(tel(10), 10.5).rumble < 0.05  # taps are over
+
+
+# ---------------------------------------------------------------- Capture PC by name
+def _fake_getaddrinfo(ips):
+    return lambda name, *a, **k: [(2, 2, 17, "", (ip, 0)) for ip in ips]
+
+
+@pytest.mark.parametrize("ips, want", [
+    (["192.168.50.21"], "192.168.50.21"),
+    (["100.101.1.2", "192.168.50.21"], "192.168.50.21"),   # VPN range skipped
+    (["169.254.3.4", "10.0.0.9"], "10.0.0.9"),            # link-local skipped
+    (["8.8.8.8"], None),                                  # public: never
+    (["127.0.0.1"], "127.0.0.1"),                         # this PC only
+    (["10.0.0.9", "192.168.50.21"], "192.168.50.21"),       # home router range first
+])
+def test_resolver_keeps_only_lan_ipv4(monkeypatch, ips, want):
+    monkeypatch.setattr(wb.socket, "getaddrinfo", _fake_getaddrinfo(ips))
+    assert wb.resolve_lan_ipv4("CAPTURE-PC") == want
+
+
+def test_resolver_tries_local_when_a_bare_name_fails(monkeypatch):
+    asked = []
+
+    def gai(name, *a, **k):
+        asked.append(name)
+        if name.endswith(".local"):
+            return [(2, 2, 17, "", ("192.168.50.21", 0))]
+        raise OSError("not found")
+    monkeypatch.setattr(wb.socket, "getaddrinfo", gai)
+    assert wb.resolve_lan_ipv4("CAPTURE-PC") == "192.168.50.21"
+    assert asked == ["CAPTURE-PC", "CAPTURE-PC.local"]
+
+
+def test_resolver_failure_is_none(monkeypatch):
+    def boom(*a, **k):
+        raise OSError("no such host")
+    monkeypatch.setattr(wb.socket, "getaddrinfo", boom)
+    assert wb.resolve_lan_ipv4("NOPE") is None
+
+
+def peer(answers, host="CAPTURE-PC"):
+    seq = iter(answers)
+    return wb.PeerAddress(host, resolver=lambda _n: next(seq), background=False)
+
+
+def test_peer_follows_ip_changes_and_keeps_last_good():
+    p = peer(["192.168.50.11", None, "192.168.50.21"])
+    assert p.ip is None                      # nothing until the first lookup
+    assert p.refresh() == "192.168.50.11"
+    assert p.refresh() == "192.168.50.11"     # lookup failed: keep the last good IP
+    assert p.refresh() == "192.168.50.21"     # router moved it
+
+
+def test_peer_fixed_ip_and_bad_names():
+    assert wb.PeerAddress("192.168.50.21", background=False).ip == "192.168.50.21"
+    bad = wb.PeerAddress("-rf; evil", resolver=lambda n: "192.168.50.99", background=False)
+    assert not bad.valid and bad.refresh() is None and bad.ip is None
+
+
+def test_receiver_by_name_trusts_only_the_current_address():
+    p = peer(["192.168.50.11", "192.168.50.21"])
+    r = wb.TelemetryReceiver(0, p, sock=FakeSock())
+    pkt = b'{"speed": 0.5, "on": true}'
+    assert not r.handle(pkt, ("192.168.50.11", 1), 1.0)   # not looked up yet: accept nothing
+    p.refresh()
+    assert r.handle(pkt, ("192.168.50.11", 1), 2.0)
+    p.refresh()                                         # router moved it
+    assert not r.handle(pkt, ("192.168.50.11", 1), 3.0)  # old address no longer trusted
+    assert r.handle(pkt, ("192.168.50.21", 1), 4.0)
+
+
+def test_announcer_by_name_waits_then_follows():
+    p = peer(["192.168.50.11", "192.168.50.21"])
+    s = RecSock()
+    a = wb.ModeAnnouncer(p, 20802, resend_s=0.5, sock=s)
+    assert not a.tick(True, 0.0, changed=True)   # name not found yet: nothing sent
+    p.refresh()
+    assert a.tick(True, 1.0, changed=True)
+    p.refresh()
+    assert a.tick(True, 2.0)
+    assert [addr for _, addr in s.sent] == [("192.168.50.11", 20802), ("192.168.50.21", 20802)]
+
+
+def test_announcer_and_receiver_still_take_plain_strings():
+    assert wb.ModeAnnouncer("10.0.0.5", 20802, sock=RecSock()).addr == ("10.0.0.5", 20802)
+    assert wb.TelemetryReceiver(0, "", sock=FakeSock()).allowed is None

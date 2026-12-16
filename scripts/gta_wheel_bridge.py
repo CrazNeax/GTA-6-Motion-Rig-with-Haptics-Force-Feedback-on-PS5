@@ -32,11 +32,14 @@ spring if telemetry stops, and stops every effect on exit (Ctrl+C).
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import math
 import pathlib
+import re
 import socket
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -87,11 +90,11 @@ DEFAULT_CONFIG = {
     },
     "telemetry": {
         "port": 20801,
-        "allowed_sender": "",   # set to the Capture PC's IP to ignore anyone else
+        "allowed_sender": "",   # Capture PC's IP or PC name: ignore anyone else ("" = accept all)
     },
     "driving_mode": {
         "toggle": None,         # {"device": name, "button": idx}, set by --setup / --set-toggle
-        "motion_host": "",      # Capture PC IP; gta_motion listens with --control-port
+        "motion_host": "",      # Capture PC IP or PC name; gta_motion listens with --control-port
         "port": 20802,
         "start_on": False,
         "resend_s": 0.5,        # repeat the state so a lost packet or a restart re-syncs
@@ -220,14 +223,116 @@ class Telemetry:
     received_at: float = 0.0
 
 
+# ================================================================ peers
+_HOSTNAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$")
+
+
+def _ipv4(text: str) -> str | None:
+    try:
+        ip = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    return str(ip) if isinstance(ip, ipaddress.IPv4Address) else None
+
+
+def resolve_lan_ipv4(name: str) -> str | None:
+    """The LAN IPv4 address of a PC name ("STREAM-PC" or "STREAM-PC.local").
+    Same rules as gta_motion.py: only private addresses count (no 169.254
+    link-local, no VPN/CGNAT 100.64/10 (some VPNs), no public IPs), so a
+    name can't send rig data off the home network. Loopback only if that is
+    all the name gives (this PC)."""
+    try:
+        infos = socket.getaddrinfo(name, None, socket.AF_INET, socket.SOCK_DGRAM)
+    except (OSError, UnicodeError):
+        infos = []
+    if not infos and "." not in name:
+        # a bare PC name isn't always answered; mDNS "NAME.local" usually
+        # is, even on a Public network
+        return resolve_lan_ipv4(name + ".local")
+    lan, loop = [], []
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_loopback:
+            loop.append(str(ip))
+        elif ip.is_private and not ip.is_link_local and ip not in ipaddress.ip_network("100.64.0.0/10"):
+            lan.append(str(ip))
+    if lan:
+        lan.sort(key=lambda a: (not a.startswith("192.168."), a))  # home routers first
+        return lan[0]
+    return loop[0] if loop else None
+
+
+class PeerAddress:
+    """The Capture PC, given as an IPv4 address or a PC name.
+
+    A fixed IPv4 never changes. A name is looked up in the background and
+    again every `refresh_s` (every 3 s until first found), so a router
+    handing out new addresses doesn't break the rig (routers often do that
+    after a restart). A failed lookup keeps the last good address; until the first
+    lookup succeeds `ip` is None: nothing is sent to that PC and no telemetry
+    is accepted from it. Mirrors PeerAddress in gta_motion.py."""
+
+    def __init__(self, host: str, refresh_s: float = 10.0, resolver=resolve_lan_ipv4,
+                 background: bool = True) -> None:
+        self.host = host.strip()
+        self.fixed = _ipv4(self.host)
+        self.valid = self.fixed is not None or bool(_HOSTNAME.match(self.host))
+        self.refresh_s = refresh_s
+        self.resolver = resolver
+        self._ip = self.fixed
+        self._stop = threading.Event()
+        if not self.valid:
+            print(f"{self.host!r} isn't an IPv4 address or a PC name; ignoring it.")
+        elif self.fixed is None and background:
+            threading.Thread(target=self._loop, name=f"lookup {self.host}", daemon=True).start()
+
+    @property
+    def ip(self) -> str | None:
+        return self._ip
+
+    def refresh(self) -> str | None:
+        """Look the name up once (blocking); returns the address in use."""
+        if self.fixed is not None or not self.valid:
+            return self._ip
+        new = self.resolver(self.host)
+        if new and new != self._ip:
+            old, self._ip = self._ip, new
+            msg = f"Found {self.host} at {new}." if old is None else f"{self.host} moved: {old} -> {new}."
+            print("\n" + msg)  # own line: the status line uses \r
+            sys.stdout.flush()
+        elif not new and self._ip is None:
+            print(f"\nCan't find {self.host} on the network yet (is it on? same network?). Retrying.")
+            sys.stdout.flush()
+        return self._ip
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self.refresh()
+            self._stop.wait(self.refresh_s if self._ip else 3.0)
+
+    def close(self) -> None:
+        self._stop.set()
+
+    def __str__(self) -> str:
+        if self.fixed is not None or self._ip is None:
+            return self.host
+        return f"{self.host} ({self._ip})"
+
+
+def make_peer(host: str, **kw) -> "PeerAddress | None":
+    host = (host or "").strip()
+    return PeerAddress(host, **kw) if host else None
+
+
 class TelemetryReceiver:
     """Non-blocking UDP JSON receiver for gta_motion.py packets.
     Values are clamped; malformed / oversized / foreign packets are dropped."""
 
     FIELDS = ("speed", "sway", "surge", "heave", "yaw", "rough", "impact")
 
-    def __init__(self, port: int, allowed_sender: str = "", bind: str = "0.0.0.0", sock=None):
-        self.allowed = allowed_sender.strip()
+    def __init__(self, port: int, allowed_sender="", bind: str = "0.0.0.0", sock=None):
+        # an IPv4, a PC name, a PeerAddress, or "" / None = accept any sender
+        self.allowed = allowed_sender if isinstance(allowed_sender, PeerAddress) else make_peer(allowed_sender)
         self.latest = Telemetry()
         if sock is None:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -236,8 +341,8 @@ class TelemetryReceiver:
         self.sock = sock
 
     def handle(self, data: bytes, addr: tuple, now: float) -> bool:
-        if self.allowed and addr[0] != self.allowed:
-            return False
+        if self.allowed is not None and (self.allowed.ip is None or addr[0] != self.allowed.ip):
+            return False  # not the Capture PC's current address (or not found yet)
         if len(data) > 2048:
             return False
         try:
@@ -368,23 +473,31 @@ class ModeAnnouncer:
     Sends immediately on change and repeats every resend_s, so a dropped packet
     or a restart on either side re-syncs within half a second."""
 
-    def __init__(self, host: str, port: int, resend_s: float = 0.5, sock=None) -> None:
-        self.addr = (host, port) if host else None
+    def __init__(self, host, port: int, resend_s: float = 0.5, sock=None) -> None:
+        # host: an IPv4, a PC name (looked up and re-checked), a PeerAddress, or "" = off
+        self.peer = host if isinstance(host, PeerAddress) else make_peer(host)
+        self.port = port
         self.resend_s = resend_s
-        self.sock = sock or (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if host else None)
+        self.sock = sock or (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if self.peer else None)
         self.seq = 0
         self._last = -1e9
 
     def packet(self, on: bool) -> bytes:
         return json.dumps({"cmd": "driving_mode", "on": bool(on), "seq": self.seq}).encode()
 
+    @property
+    def addr(self) -> tuple | None:
+        ip = self.peer.ip if self.peer else None
+        return (ip, self.port) if ip else None
+
     def tick(self, on: bool, now: float, changed: bool = False) -> bool:
-        if not self.addr or (not changed and now - self._last < self.resend_s):
-            return False
+        addr = self.addr
+        if not addr or (not changed and now - self._last < self.resend_s):
+            return False  # no target yet (name not found): the next tick retries
         self.seq += 1
         self._last = now
         try:
-            self.sock.sendto(self.packet(on), self.addr)
+            self.sock.sendto(self.packet(on), addr)
         except OSError:
             return False  # network blip: the next tick retries
         return True
@@ -809,18 +922,23 @@ def run(cfg: dict, stop=None, log_path: str | None = None) -> None:
                                     cfg["ffb"].get("spring_deadband", 0.0)))
         except RuntimeError as e:
             print(f"FFB off: {e}")
-    rx = TelemetryReceiver(cfg["telemetry"]["port"], cfg["telemetry"]["allowed_sender"])
+    dm_cfg = cfg["driving_mode"]
+    motion_peer = make_peer(dm_cfg["motion_host"])
+    allowed = (cfg["telemetry"]["allowed_sender"] or "").strip()
+    sender_peer = motion_peer if motion_peer and allowed == motion_peer.host else make_peer(allowed)
+    rx = TelemetryReceiver(cfg["telemetry"]["port"], sender_peer)
     model = FfbModel(cfg["ffb"], started=time.perf_counter())
     hb = Hysteresis(cfg["handbrake_on"], cfg["handbrake_off"])
     hb_button = cfg["pad_buttons_for"].get("handbrake", "cross")
 
-    dm_cfg = cfg["driving_mode"]
     toggle = dm_cfg.get("toggle")
     if toggle and toggle["device"] not in sdl.joys:
         print(f"Driving-mode button's device not connected ({toggle['device']}); toggle disabled.")
         toggle = None
     mode = DrivingMode(on=bool(dm_cfg["start_on"]))
-    announcer = ModeAnnouncer(dm_cfg["motion_host"], dm_cfg["port"], dm_cfg["resend_s"])
+    announcer = ModeAnnouncer(motion_peer or "", dm_cfg["port"], dm_cfg["resend_s"])
+    if motion_peer and motion_peer.fixed is None:
+        print(f"Capture PC: looking up {motion_peer.host} by name (re-checked every 10 s).")
     if not toggle:
         print("No driving-mode button: motion stays OFF. Set one with --set-toggle.")
     if not dm_cfg["motion_host"]:

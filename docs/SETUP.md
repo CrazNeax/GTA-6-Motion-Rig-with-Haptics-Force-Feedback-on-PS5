@@ -6,6 +6,9 @@ Two pieces, which can run on one PC or two:
 - **Capture side:** `gta_motion.py` (picture → motion data).
 
 On **one PC**, everything below goes on that PC and every IP is `127.0.0.1`.
+On **two PCs**, use each PC's **name** (run `hostname`) instead of its IP: the
+apps look names up again every 10 s, so a router handing out new IPs doesn't
+break anything. See the README's "Connect Them by Name" section.
 
 ## 1. PS5 (once)
 - Settings → System → **Remote Play** → Enable Remote Play.
@@ -56,7 +59,9 @@ python scripts/gta_wheel_bridge.py --ffb-test
 - `--ffb-test` gives one gentle push. If it pushes **left**, set `"invert": true`
   under `"ffb"` in the JSON.
 - In the JSON, set `"driving_mode": {"motion_host": "127.0.0.1"}` on one PC, or
-  the Capture PC's IP on two PCs.
+  the Capture PC's **name** on two PCs (or its IP). Put the same name in
+  `"telemetry": {"allowed_sender": ...}` so the bridge only takes motion data
+  from that PC.
 
 GTA 6's default handbrake is **Cross** (`"pad_buttons_for": {"handbrake": "cross"}`).
 If your controls screen shows another button, change it there.
@@ -88,7 +93,8 @@ powershell -ExecutionPolicy Bypass -File launcher\make_shortcut.ps1 -Role motion
 On one PC, make both. Each opens a small window with START/STOP and live status.
 - **GTA Wheel Bridge:** starts the bridge, opens SimHub and chiaki-ng. Buttons for
   wheel setup, picking the driving-mode button, and an FFB test.
-- **GTA Motion:** set **Rig PC IP** (`127.0.0.1` on one PC) and **Capture source**.
+- **GTA Motion:** set **Rig PC IP or name** (`127.0.0.1` on one PC, the Rig PC's
+  name on two) and **Capture source**.
 
 Start the bridge app first, then the motion app. Windows Firewall: allow Python
 on **Private** networks when asked (UDP 20800-20802).
